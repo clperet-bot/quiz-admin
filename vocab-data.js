@@ -16,6 +16,18 @@ const VOCAB_SETS = {
     { fr:'les effets visuels',    en:['visual effects','the visual effects'] },
     { fr:'cependant',             en:['however'] },
     { fr:'à mon avis',            en:['in my opinion'] }
+  ]},
+  cinema2: { title:'Vocabulary — Behind the Screen', words:[
+    { fr:'ensemble',              en:['together'] },
+    { fr:'un couple',             en:['a couple','couple','the couple'] },
+    { fr:'retrouver',             en:['to find','find'] },
+    { fr:'une lettre',            en:['a letter','letter','the letter'] },
+    { fr:'une application',       en:['an app','app','an application','application','the app'] },
+    { fr:'passionnant',           en:['exciting'] },
+    { fr:'impressionnant',        en:['impressive'] },
+    { fr:'confus',                en:['confusing'] },
+    { fr:'trop long',             en:['too long'] },
+    { fr:'ennuyeux',              en:['boring'] }
   ]}
 };
 
