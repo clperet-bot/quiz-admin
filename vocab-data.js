@@ -28,6 +28,18 @@ const VOCAB_SETS = {
     { fr:'confus',                en:['confusing'] },
     { fr:'trop long',             en:['too long'] },
     { fr:'ennuyeux',              en:['boring'] }
+  ]},
+  survival: { title:'Vocabulary — Survival Challenge', words:[
+    { fr:'un entrepôt',           en:['a warehouse','warehouse','the warehouse'] },
+    { fr:'une station-service',   en:['a gas station','gas station','the gas station'] },
+    { fr:'une colonie',           en:['a colony','colony','the colony'] },
+    { fr:'un garde',              en:['a guard','guard','the guard'] },
+    { fr:'une corde',             en:['a rope','rope','the rope'] },
+    { fr:'une lampe de poche',    en:['a flashlight','flashlight','the flashlight'] },
+    { fr:'des couvertures',       en:['blankets','the blankets'] },
+    { fr:'grimper',               en:['to climb','climb'] },
+    { fr:'courageux',             en:['brave'] },
+    { fr:'parce que',             en:['because'] }
   ]}
 };
 
