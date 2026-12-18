@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quiz-admin-v6';
+const CACHE_NAME = 'quiz-admin-v7';
 const ASSETS = [
   'admin.html',
   'manifest.json',
