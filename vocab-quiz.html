@@ -22,6 +22,9 @@ input:focus{outline:none;border-color:#6B4FD6}
 button{width:100%;padding:15px;border:0;border-radius:12px;background:#2E8B57;color:#fff;font-family:inherit;font-weight:700;font-size:17px;cursor:pointer}
 button:disabled{opacity:.6}
 .fr{color:#5B6270;font-size:14px}
+.inp{display:flex;gap:8px;align-items:center}
+.mic{flex:0 0 52px;width:52px;padding:0;height:48px;background:#6B4FD6;font-size:22px;line-height:1}
+.mic.on{background:#C0392B}
 .big{font-size:34px;font-weight:700;color:#6B4FD6;text-align:center;margin:6px 0}
 .tag{font-weight:700}.ok{color:#2E8B57}.review{color:#B7791F}.no{color:#C0392B}
 </style>
@@ -41,6 +44,15 @@ const setKey = params.get('liste');
 const set = VOCAB_SETS[setKey];
 const app = document.getElementById('app');
 let finished = false;
+// Élève dont l'orthographe ne compte pas (table accommodations, no_spelling_penalty = true)
+let noSpelling = false;
+const accReady = (async () => {
+  if(!studentName) return;
+  try{
+    const { data } = await supa.from('accommodations').select('no_spelling_penalty').eq('student_name_normalized', normalizeName(studentName)).maybeSingle();
+    noSpelling = !!(data && data.no_spelling_penalty);
+  } catch(e){}
+})();
 
 function normalizeName(s){
   return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
@@ -53,10 +65,10 @@ function collect(){
   return set.words.map((w, i) => {
     const el = document.getElementById('w' + i);
     const answer = clean(el ? el.value : '');
-    const status = vocabGrade(answer, w.en);
+    const status = noSpelling ? vocabGradeTolerant(answer, w.en) : vocabGrade(answer, w.en);
     return { type:'vocab', set:setKey, idx:i, label:w.fr, answer, correct_answer:w.en[0], status,
              correct: status === 'ok', score: status === 'ok' ? 2 : 0,
-             comment: status === 'review' ? 'À vérifier (une faute d\'écart)' : '' };
+             comment: status === 'review' ? 'À vérifier (une faute d\'écart)' : (noSpelling && status === 'ok' && vocabNormalize(answer) !== vocabNormalize(w.en[0]) && !w.en.map(vocabNormalize).includes(vocabNormalize(answer)) ? 'Orthographe non comptée (aménagement)' : '') };
   });
 }
 let answersDetail = [];
@@ -84,13 +96,14 @@ if(studentName && classId && quizId && set){
   });
 }
 
+let micActive = false;
 let cheatTriggered = false;
 let awayTimer = null;
 document.addEventListener('visibilitychange', () => {
   if(cheatTriggered || finished || !set) return;
   windowBlurTimer = null; // un changement de visibilité remplace tout blur en cours (évite un double décompte)
   if(document.hidden){
-    awayTimer = Date.now();
+    if(!micActive) awayTimer = Date.now();
   } else if(awayTimer){
     const awaySeconds = (Date.now() - awayTimer) / 1000;
     awayTimer = null;
@@ -114,7 +127,7 @@ document.addEventListener('visibilitychange', () => {
 const IS_PHONE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent || '');
 let windowBlurTimer = null;
 window.addEventListener('blur', () => {
-  if(IS_PHONE || finished || cheatTriggered || document.hidden) return;
+  if(IS_PHONE || finished || cheatTriggered || document.hidden || micActive) return;
   windowBlurTimer = Date.now();
 });
 window.addEventListener('focus', () => {
@@ -132,22 +145,49 @@ window.addEventListener('focus', () => {
 async function cancelAttempt(){
   if(finished) return;
   finished = true;
+  await accReady;
   answersDetail = collect();
   app.innerHTML = '<div class="card">Tentative annulée : tu as quitté le quiz. Ta prof a été notifiée. Reviens demain pour réessayer.</div>';
   try{ await supa.from('attempts').insert(attemptRow({ score:null, total:null, cancelled:true, answers_detail:answersDetail })); } catch(e){}
 }
 
+// Dictée : le bouton 🎤 écrit dans la case ce que l'élève dit en anglais (il peut ensuite corriger)
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+let recog = null;
+function stopMic(){ try{ if(recog) recog.stop(); }catch(e){} }
+function wireMics(){
+  app.querySelectorAll('button.mic').forEach(b => b.addEventListener('click', () => {
+    if(finished) return;
+    if(recog && b.classList.contains('on')){ stopMic(); return; }
+    stopMic();
+    app.querySelectorAll('button.mic').forEach(x => x.classList.remove('on'));
+    const input = document.getElementById('w' + b.dataset.i);
+    let r;
+    try{ r = new SR(); } catch(e){ return; }
+    recog = r; r.lang = 'en-GB'; r.interimResults = false; r.maxAlternatives = 1; r.continuous = false;
+    micActive = true; b.classList.add('on');
+    const done = () => { b.classList.remove('on'); setTimeout(() => { micActive = false; }, 3000); };
+    r.onresult = ev => {
+      const t = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+      if(t) input.value = clean(t).replace(/[.?!,]+$/,'').toLowerCase();
+    };
+    r.onerror = done; r.onend = done;
+    try{ r.start(); } catch(e){ done(); }
+  }));
+}
 function render(){
   app.innerHTML = '<h1>' + esc(set.title) + '</h1>' +
-    '<div class="card">Write the English words.<div class="fr">Écris les mots en anglais.</div></div>' +
+    '<div class="card">Write the English words.<div class="fr">Écris les mots en anglais.' + (SR ? ' Tu peux aussi appuyer sur 🎤 et dire le mot en anglais.' : '') + '</div></div>' +
     set.words.map((w, i) => '<div class="card"><label class="row" for="w' + i + '"><span class="num">' + (i+1) + '</span>' + esc(w.fr) + '</label>' +
-      '<input id="w' + i + '" type="text" maxlength="60" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" lang="en"></div>').join('') +
+      '<div class="inp"><input id="w' + i + '" type="text" maxlength="60" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" lang="en">' + (SR ? '<button type="button" class="mic" data-i="' + i + '" aria-label="Dire la réponse">🎤</button>' : '') + '</div></div>').join('') +
     '<button id="send">Envoyer mes réponses</button><p id="msg" class="fr"></p>';
+  wireMics();
   const btn = document.getElementById('send');
   const msg = document.getElementById('msg');
   let confirmedEmpty = false;
   btn.addEventListener('click', async () => {
     if(finished) return;
+    await accReady;
     answersDetail = collect();
     const empty = answersDetail.filter(a => !a.answer).length;
     if(empty && !confirmedEmpty){

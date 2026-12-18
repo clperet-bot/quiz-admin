@@ -40,4 +40,28 @@ function vocabGrade(answer, accepted){
   if(list.includes(a)) return 'ok';
   return list.some(x => vocabOneAway(a, x)) ? 'review' : 'no';
 }
-if(typeof module !== 'undefined') module.exports = { VOCAB_SETS, vocabNormalize, vocabGrade };
+/* Élèves dont l'orthographe ne compte pas (table accommodations) : une réponse reconnaissable est juste.
+   Écart toléré selon la longueur du mot attendu : 1 lettre jusqu'à 4, 2 jusqu'à 8, 3 au-delà. */
+function vocabLevenshtein(a, b){
+  const m = a.length, n = b.length;
+  if(!m) return n; if(!n) return m;
+  let prev = Array.from({length:n+1}, (_, j) => j);
+  for(let i = 1; i <= m; i++){
+    const cur = [i];
+    for(let j = 1; j <= n; j++) cur[j] = a[i-1] === b[j-1] ? prev[j-1] : 1 + Math.min(prev[j-1], prev[j], cur[j-1]);
+    prev = cur;
+  }
+  return prev[n];
+}
+function vocabGradeTolerant(answer, accepted){
+  const g = vocabGrade(answer, accepted);
+  if(g !== 'no') return g === 'review' ? 'ok' : g;
+  const a = vocabNormalize(answer);
+  if(!a) return 'no';
+  const ok = accepted.map(vocabNormalize).some(x => {
+    const tol = x.length <= 4 ? 1 : (x.length <= 8 ? 2 : 3);
+    return vocabLevenshtein(a, x) <= tol;
+  });
+  return ok ? 'ok' : 'no';
+}
+if(typeof module !== 'undefined') module.exports = { VOCAB_SETS, vocabNormalize, vocabGrade, vocabGradeTolerant };
